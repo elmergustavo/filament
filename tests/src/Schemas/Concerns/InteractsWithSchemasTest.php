@@ -5,6 +5,7 @@ use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -416,6 +417,38 @@ it('can add items to a list field in a mounted action form', function (): void {
         ->assertSchemaStateSet(['roles' => ['viewer', 'creator', 'editor']]);
 });
 
+it('preserves child field state and update hooks in `belowContent()` when using `fillForm()`', function (bool $areParentUpdatesFirst): void {
+    $document = ['type' => 'doc', 'content' => [
+        ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Child editor']]],
+    ]];
+
+    $state = ['metadata.title' => 'Hello', 'metadata.content' => $document];
+    $state = $areParentUpdatesFirst
+        ? ['metadata.extra' => 'Value', ...$state]
+        : [...$state, 'metadata.extra' => 'Value'];
+
+    livewire(new class extends Livewire
+    {
+        public function form(Schema $form): Schema
+        {
+            return $form
+                ->components([
+                    KeyValue::make('metadata')
+                        ->belowContent([
+                            TextInput::make('title')
+                                ->afterStateUpdated(static fn (TextInput $component, string $state) => $component->state(strtoupper($state))),
+                            RichEditor::make('content')->json(),
+                        ]),
+                ])
+                ->statePath('data');
+        }
+    })
+        ->fillForm($state)
+        ->assertSet('data.metadata.extra', 'Value')
+        ->assertSet('data.metadata.title', 'HELLO')
+        ->assertSet('data.metadata.content', $document);
+})->with(['parent first' => true, 'parent last' => false]);
+
 it('checks every parent of a dotted schema action path', function (string $restriction): void {
     $component = livewire(TestComponentWithDottedActions::class, ['restriction' => $restriction])
         ->call('mountAction', 'outer.middle.child', [], ['schemaComponent' => 'form.value']);
@@ -426,31 +459,6 @@ it('checks every parent of a dotted schema action path', function (string $restr
         $component->assertNotDispatched('dotted-child-called');
     }
 })->with(['', 'hidden', 'invisible', 'disabled', 'unauthorized', 'notification']);
-
-class TestComponentWithDottedActions extends Livewire
-{
-    public string $restriction = '';
-
-    public function form(Schema $schema): Schema
-    {
-        return $schema->components([
-            TextInput::make('value')->registerActions([
-                Action::make('outer')->registerModalActions([
-                    Action::make('middle')
-                        ->hidden(fn (): bool => $this->restriction === 'hidden')
-                        ->visible(fn (): bool => $this->restriction !== 'invisible')
-                        ->disabled(fn (): bool => $this->restriction === 'disabled')
-                        ->authorize(fn (): bool => ! in_array($this->restriction, ['unauthorized', 'notification']))
-                        ->authorizationNotification(fn (): bool => $this->restriction === 'notification')
-                        ->authorizationMessage('Access revoked')
-                        ->registerModalActions([
-                            Action::make('child')->action(fn () => $this->dispatch('dotted-child-called')),
-                        ]),
-                ]),
-            ]),
-        ])->statePath('data');
-    }
-}
 
 class TestComponentWithListFields extends Livewire
 {
@@ -779,5 +787,30 @@ class SchemaPartialVisibilityComponent extends Html
     public function changeAncestorVisibilityWithoutRendering(string $ancestor): void
     {
         $this->changeAncestorVisibility($ancestor);
+    }
+}
+
+class TestComponentWithDottedActions extends Livewire
+{
+    public string $restriction = '';
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('value')->registerActions([
+                Action::make('outer')->registerModalActions([
+                    Action::make('middle')
+                        ->hidden(fn (): bool => $this->restriction === 'hidden')
+                        ->visible(fn (): bool => $this->restriction !== 'invisible')
+                        ->disabled(fn (): bool => $this->restriction === 'disabled')
+                        ->authorize(fn (): bool => ! in_array($this->restriction, ['unauthorized', 'notification']))
+                        ->authorizationNotification(fn (): bool => $this->restriction === 'notification')
+                        ->authorizationMessage('Access revoked')
+                        ->registerModalActions([
+                            Action::make('child')->action(fn () => $this->dispatch('dotted-child-called')),
+                        ]),
+                ]),
+            ]),
+        ])->statePath('data');
     }
 }
