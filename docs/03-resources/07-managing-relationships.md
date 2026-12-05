@@ -307,7 +307,7 @@ public function table(Table $table): Table
 <AutoScreenshot name="panels/resources/relation-manager-attach" alt="Relation manager attach modal" />
 
 > [!CAUTION]
-> `AssociateAction`, `AttachAction`, `DetachAction`, and `DissociateAction` (and their bulk variants) only check the relation manager's `isReadOnly()` state — they do not consult any model policy method by default. Bulk delete, force-delete, and restore actions use the `deleteAny()`, `forceDeleteAny()`, and `restoreAny()` policy methods (one call for the whole batch) for performance. If you need per-record authorization on a bulk action, call [`authorizeIndividualRecords('ability')`](../tables/actions#authorizing-bulk-actions) on it, accepting the extra query cost.
+> `AssociateAction`, `AttachAction`, `DetachAction`, and `DissociateAction` (and their bulk variants) only check the relation manager's `isReadOnly()` state — they do not consult any model policy method by default. To authorize them in a relation manager or relation page, override its `getAssociateAuthorizationResponse()`, `getAttachAuthorizationResponse()`, `getDetachAuthorizationResponse()`, `getDetachAnyAuthorizationResponse()`, `getDissociateAuthorizationResponse()` or `getDissociateAnyAuthorizationResponse()` method, or use `authorize()` on the action. Bulk delete, force-delete, and restore actions use the `deleteAny()`, `forceDeleteAny()`, and `restoreAny()` policy methods (one call for the whole batch) for performance. If you need per-record authorization on a bulk action, call [`authorizeIndividualRecords('ability')`](../tables/actions#authorizing-bulk-actions) on it, accepting the extra query cost.
 
 ### Preloading the attachment modal select options
 
@@ -418,6 +418,9 @@ public static function configure(Table $table): Table
         ]);
 }
 ```
+
+> [!NOTE]
+> The table identifies records by their primary key, so `tableSelect()` does not support a `BelongsToMany` relationship with a custom related key. Use the default select dropdown for these relationships.
 
 > [!CAUTION]
 > Filtering the table's query (via `modifyQueryUsing()`, filters, or table arguments) is **presentational** — it only affects which records are displayed for selection. It is **not** a security boundary: a user who tampers with the submitted modal state can attach a record that was excluded from the visible table.
@@ -598,7 +601,7 @@ Filament loads Eloquent records into memory before dissociating them for two rea
 - To allow individual records in the collection to be authorized with a model policy before dissociation (using `authorizeIndividualRecords('update')`, for example).
 - To ensure that model events are run when dissociating records, such as the `updating` and `updated` events in a model observer.
 
-If you do not require individual record policy authorization and model events, you can use the `fetchSelectedRecords(false)` method, which will not fetch the records into memory before dissociating them, and instead will dissociate them in a single query:
+If you do not require individual record policy authorization and model events, you can use the `fetchSelectedRecords(false)` method, which will not fetch the records into memory before dissociating them, and instead will dissociate them directly in the database:
 
 ```php
 use Filament\Actions\DissociateBulkAction;
@@ -1150,6 +1153,8 @@ If you reuse a resource through [`$relatedResource`](nesting#creating-a-nested-r
 > ```
 >
 > Learn more about scoping the options to [attach](#scoping-the-options-to-attach) or [associate](#scoping-the-options-to-associate).
+>
+> If the pivot table can contain more than one row for the same pair of records, and `modifyQueryUsing()` hides some of them, add a primary `id` column to the pivot table and list it in the `withPivot()` method of the relationship, as you would when [handling duplicates](#handling-duplicates). The same applies to rows hidden by `wherePivot()` when the relationship uses a custom pivot model with `using()`. Without a pivot key, editing or detaching a row updates or deletes every pivot row for that pair of records, including the hidden ones.
 
 ## Customizing the relation manager title
 
