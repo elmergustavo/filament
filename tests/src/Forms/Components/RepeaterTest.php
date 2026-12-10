@@ -207,7 +207,7 @@ describe('properties', function (): void {
             ->schema([
                 TextInput::make('name'),
             ])
-            ->compact(fn () => true);
+            ->compact(fn (): bool => true);
 
         expect($repeater->isCompact())->toBeTrue();
 
@@ -215,7 +215,7 @@ describe('properties', function (): void {
             ->schema([
                 TextInput::make('name'),
             ])
-            ->compact(fn () => false);
+            ->compact(fn (): bool => false);
 
         expect($repeater->isCompact())->toBeFalse();
     });
@@ -1200,7 +1200,7 @@ describe('processing item limits', function (): void {
 
     it('rejects oversized state before evaluating item schemas without truncating it', function (): void {
         $items = array_fill(0, 3, ['foo' => 'Keep me']);
-        $fields = static fn () => throw new RuntimeException('Item schemas must not be evaluated.');
+        $fields = static fn (): never => throw new RuntimeException('Item schemas must not be evaluated.');
         $component = Repeater::make('items')
             ->maxItemsForProcessing(2)
             ->schema($fields);
@@ -1249,7 +1249,7 @@ describe('processing item limits', function (): void {
     });
 
     it('rejects oversized nested data during `fill()` before evaluating item schemas', function (): void {
-        $fields = static fn () => throw new RuntimeException('Item schemas must not be evaluated.');
+        $fields = static fn (): never => throw new RuntimeException('Item schemas must not be evaluated.');
         $component = Repeater::make('children')->maxItemsForProcessing(1)->schema($fields);
 
         $schema = Schema::make(Livewire::make())
@@ -1265,7 +1265,7 @@ describe('processing item limits', function (): void {
     });
 
     it('rejects oversized builder data nested in a repeater during `fill()` before evaluating item schemas', function (): void {
-        $fields = static fn () => throw new RuntimeException('Item schemas must not be evaluated.');
+        $fields = static fn (): never => throw new RuntimeException('Item schemas must not be evaluated.');
         $component = Builder::make('children')
             ->maxItemsForProcessing(1)
             ->blocks([Builder\Block::make('one')->schema($fields)]);
@@ -1715,7 +1715,7 @@ describe('item actions', function (): void {
             'other' => ['foo' => 'Beta', 'nested' => ['left' => 31, 'right' => []]],
         ];
 
-        $livewire = livewire(RepeaterWithItemActions::class, compact('generateUuids'))
+        $livewire = livewire(RepeaterWithItemActions::class, ['generateUuids' => $generateUuids])
             ->set('data.group.items', $items)
             ->call('mountAction', 'clone', ['item' => 'source'], ['schemaComponent' => 'form.group.items'])
             ->assertDispatched('items-updated');
@@ -1875,7 +1875,7 @@ describe('item actions', function (): void {
                     Arr::first($data['normal']),
                 ],
             ])
-            ->assertSchemaStateSet(function (array $data) {
+            ->assertSchemaStateSet(function (array $data): array {
                 expect($data['normal'])->toHaveCount(1);
 
                 return [
@@ -2006,7 +2006,7 @@ describe('relationships', function (): void {
         DB::flushQueryLog();
 
         livewire(RepeaterWithHasManyRelationship::class, ['record' => $freshUser])
-            ->assertSchemaStateSet(function (array $state) {
+            ->assertSchemaStateSet(function (array $state): array {
                 expect($state['posts'])->toHaveCount(3);
 
                 return [];
@@ -2021,7 +2021,7 @@ describe('relationships', function (): void {
         DB::flushQueryLog();
 
         livewire(RepeaterWithHasManyRelationship::class, ['record' => $eagerUser])
-            ->assertSchemaStateSet(function (array $state) {
+            ->assertSchemaStateSet(function (array $state): array {
                 expect($state['posts'])->toHaveCount(3);
 
                 return [];
@@ -2049,7 +2049,7 @@ describe('relationships', function (): void {
         DB::flushQueryLog();
 
         livewire(RepeaterWithHasManyRelationshipAndModifyQuery::class, ['record' => $freshUser])
-            ->assertSchemaStateSet(function (array $state) {
+            ->assertSchemaStateSet(function (array $state): array {
                 expect($state['posts'])->toHaveCount(3);
 
                 return [];
@@ -2064,7 +2064,7 @@ describe('relationships', function (): void {
         DB::flushQueryLog();
 
         livewire(RepeaterWithHasManyRelationshipAndModifyQuery::class, ['record' => $eagerUser])
-            ->assertSchemaStateSet(function (array $state) {
+            ->assertSchemaStateSet(function (array $state): array {
                 expect($state['posts'])->toHaveCount(3);
 
                 return [];
@@ -2085,7 +2085,7 @@ describe('relationships', function (): void {
         Post::factory()->count(3)->create(['author_id' => $user->id]);
 
         livewire(RepeaterWithHasManyRelationshipJoinAndOrderColumn::class, ['record' => $user])
-            ->assertSchemaStateSet(function (array $state) {
+            ->assertSchemaStateSet(function (array $state): array {
                 expect($state['posts'])->toHaveCount(3);
 
                 return [];
@@ -4073,7 +4073,7 @@ class TestComponentWithRepeater extends Livewire
         return $form
             ->components([
                 Repeater::make('normal')
-                    ->itemLabel(function (array $state) {
+                    ->itemLabel(function (array $state): string {
                         return $state['title'] . $state['category'];
                     })
                     ->schema([
@@ -4102,7 +4102,7 @@ class TestComponentWithRepeater extends Livewire
                         'simple 3',
                     ]),
                 Repeater::make('parent')
-                    ->itemLabel(fn (array $state) => $state['title'] . $state['category'])
+                    ->itemLabel(fn (array $state): string => $state['title'] . $state['category'])
                     ->schema([
                         TextInput::make('title'),
                         TextInput::make('category'),
